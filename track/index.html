@@ -78,6 +78,7 @@ input[type=checkbox]{accent-color:var(--acc);width:15px;height:15px}
 .devnota{font-size:12.5px;color:var(--dev);margin:6px 0 0}.rodape-taxas{font-size:12.5px;color:var(--mut);margin:28px 0 0;padding-top:12px;border-top:1px solid var(--line)}
 .tile.b{border-top:3px solid var(--btc)}.tile.r{border-top:3px solid var(--acc)}.tile.aro{border-top:3px solid var(--pos)}.tile.cat{border-top:3px solid var(--cat)}
 #cMes{min-width:860px}#cMes th,#cMes td{padding:7px 3px!important}#cMes td b{font-size:14px}#cCaps label.f i{font-style:normal;margin-right:4px}#cCaps .capb{all:unset;cursor:pointer;color:inherit;font:inherit}#cCaps .capb:hover{text-decoration:underline}#cCaps input{width:92px}
+#cMes td.mc{cursor:pointer}#cMes td.mc:hover{outline:1px solid var(--acc);outline-offset:-1px}#cMes td.mc.sel{outline:2px solid var(--acc);outline-offset:-2px}
 #cMes td.tot,#cMes th.tot{border-left:1px solid var(--line)}#cMes tr.ult td{border-top:1px solid var(--line)}
 #cAnos,#cMes{width:auto;min-width:100%;table-layout:fixed}#cAnos th,#cAnos td,#cMes th,#cMes td{text-align:center;vertical-align:middle;padding:8px 10px}#cAnos th:first-child,#cAnos td:first-child{text-align:left;width:56px;font-weight:500}
 #cAnos th i{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:5px;vertical-align:1px}#cAnos td b,#cMes td b{display:block;font-size:14px;font-weight:600}#cMes td b{font-size:12.5px}#cAnos td small,#cMes td small{display:block;color:var(--mut);font-size:11px;margin-top:2px}
@@ -268,7 +269,13 @@ input[type=checkbox]{accent-color:var(--acc);width:15px;height:15px}
 <p class="note" style="margin:8px 0 0">Cada robô com o valor escolhido acima, só operações fechadas. Clique no nome de um robô para mostrar ou esconder a linha dele.</p>
 <h2>Mês a mês do mix <span class="mut" style="font-weight:400">· só os robôs selecionados, cada um com o valor escolhido · % do patrimônio do mix no início do mês (em destaque) e resultado em US$ (embaixo)</span></h2>
 <div class="card tw" style="padding:0"><table id="cMes"></table></div>
-<p class="note" style="margin:6px 0 0">Mês incompleto (início ou fim do período) conta só os dias dentro do período.</p>
+<p class="note" style="margin:6px 0 0">Mês incompleto (início ou fim do período) conta só os dias dentro do período. Clique num mês para ver as operações dos robôs ligados.</p>
+<section id="cResMes" hidden>
+<h2 style="display:flex;align-items:center;gap:10px;flex-wrap:wrap"><span>Resultados</span><span class="rm-pill" id="cResTit"></span><button class="btn" id="cResX" style="margin-left:auto" aria-label="fechar">✕</button></h2>
+<div class="card" id="cResA" hidden></div>
+<div class="rm-grid" id="cResB" style="margin-top:10px"></div>
+<div class="rm-tip" id="cResTip"></div>
+</section>
 <h2>Comparação no período</h2>
 <div class="card tw"><table id="cTab"></table></div>
 <h2>Ano a ano</h2>
@@ -454,7 +461,72 @@ function renderC() {
   legenda("cLeg", mods(), OFF.c, renderC);
   chartMulti(M3.map((m, k) => ({nome: m[0], cor: m[2], k: m[3], C: S[k].C})).filter(x => !OFF.c.has(x.k)), cDe, cAte, cScale, false, $("cChart"), $("cTip"), "ccx", "Os seis robôs no período");
   anosC(vis.map(k => M3[k]), vis.map(k => caps[k])); mesesC(M3, S, caps);
+  if (CM) { if (Date.UTC(CM.y, CM.m + 1, 1) / 1000 > cDe && Date.UTC(CM.y, CM.m, 1) / 1000 <= cAte) abreMesC(CM.y, CM.m, true); else { CM = null; $("cResMes").hidden = true; } }
 }
+// ---- Resultados do mês no All bots (clique num mês da tabela): um quadradinho (mini gráfico) por operação dos robôs ligados (Felipe 01/12/2026)
+let CM = null, CATFISH_CANDLES = {}; const MESX = {}, CMJ = {}, SECC = {"1h": 3600, "4h": 14400, "12h": 43200};
+const cmR = o => o.cat ? fmtPct(o.pct, 1) : (o.R > 0 ? "+" : "") + o.R.toFixed(2) + "R";
+const cmDh = t => new Date(t * 1000).toLocaleString(LOC(), {day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit", timeZone: "UTC"});
+const cmLado = o => tx(o.lado > 0 ? "compra" : "venda");
+function cmCandle(o, W, H, mini) {   // mesmo desenho das abas dos robôs; o.cs = candles do par/conta no mês
+  const sec = SECC[o.conta] || 14400, C = o.cat ? o.cs : (o.cs || []).filter(c => c[0] >= o.entrada - (mini ? 12 : 30) * sec && c[0] <= o.saida + (mini ? 4 : 8) * sec);
+  if (!C || C.length < 2) return `<div class="empty">${tx("Sem candles para este mês.")}</div>`;
+  const L = mini ? 3 : 8, R = mini ? 3 : 8, T = mini ? 5 : 8, B = mini ? 3 : 8, stop = o.stop ?? o.preco_entrada;
+  const lo = Math.min(...C.map(c => c[3]), o.cat ? o.preco_entrada : stop), hi = Math.max(...C.map(c => c[2]), o.cat ? o.preco_entrada : stop), pad = (hi - lo) * 0.06 || 1;
+  const Y = v => T + (hi + pad - v) / (hi - lo + 2 * pad) * (H - T - B), n = C.length, bw = (W - L - R) / n, X = i => L + i * bw + bw / 2;
+  let iE = C.findIndex(c => c[0] + sec > o.entrada), iS = C.findIndex(c => c[0] + sec > o.saida); if (iE < 0) iE = 0; if (iS < 0) iS = n - 1;
+  let g = `<rect x="${(X(iE) - bw / 2).toFixed(1)}" y="${T}" width="${(X(iS) - X(iE) + bw).toFixed(1)}" height="${H - T - B}" fill="var(--acc)" fill-opacity=".08"/>`;
+  if (!mini) for (let k = 1; k < 4; k++) { const y = T + k * (H - T - B) / 4; g += `<line x1="${L}" x2="${W - R}" y1="${y.toFixed(1)}" y2="${y.toFixed(1)}" stroke="var(--grid)"/>`; }
+  C.forEach((c, i) => { const up = c[4] >= c[1], col = up ? "var(--pos)" : "var(--neg)", y1 = Y(Math.max(c[1], c[4])), y2 = Y(Math.min(c[1], c[4]));
+    g += `<g><title>${cmDh(c[0])} UTC · O ${c[1]} H ${c[2]} L ${c[3]} C ${c[4]}</title><line x1="${X(i).toFixed(1)}" x2="${X(i).toFixed(1)}" y1="${Y(c[2]).toFixed(1)}" y2="${Y(c[3]).toFixed(1)}" stroke="var(--mut)" stroke-width="1"/><rect x="${(X(i) - bw * 0.35).toFixed(1)}" y="${y1.toFixed(1)}" width="${Math.max(0.8, bw * 0.7).toFixed(1)}" height="${Math.max(1, y2 - y1).toFixed(1)}" fill="${col}"/></g>`; });
+  if (!o.cat) g += `<line x1="${X(iE).toFixed(1)}" x2="${X(iS).toFixed(1)}" y1="${Y(stop).toFixed(1)}" y2="${Y(stop).toFixed(1)}" stroke="var(--neg)" stroke-dasharray="4 3" stroke-width="1.3"/>`;
+  g += `<line x1="${X(iE).toFixed(1)}" x2="${X(iS).toFixed(1)}" y1="${Y(o.preco_entrada).toFixed(1)}" y2="${Y(o.preco_entrada).toFixed(1)}" stroke="var(--acc)" stroke-dasharray="2 3" stroke-opacity=".7"/>`;
+  const yBase = H - B - (mini ? 2 : 4), re = mini ? 3 : 6, rs = mini ? 2.5 : 5, minDist = re + rs + (mini ? 2 : 4);
+  let xe = X(iE), xs = X(iS);
+  if (Math.abs(xs - xe) < minDist) { const mid = (xe + xs) / 2, half = minDist / 2; xe = mid - half; xs = mid + half; }
+  g += `<path d="M${(xe - re).toFixed(1)},${yBase.toFixed(1)} L${(xe + re).toFixed(1)},${yBase.toFixed(1)} L${xe.toFixed(1)},${(yBase - re - 2.5).toFixed(1)} Z" fill="var(--acc)" stroke="var(--card)" stroke-width="${mini ? 0 : 1.5}"><title>${cmLado(o)} ${o.preco_entrada} · ${cmDh(o.entrada)} UTC</title></path>`;
+  g += `<circle cx="${xs.toFixed(1)}" cy="${yBase.toFixed(1)}" r="${rs}" fill="${o.win ? "var(--pos)" : "var(--neg)"}" stroke="var(--card)" stroke-width="${mini ? 1 : 2}"><title>${tx("saída")} ${o.preco_saida} · ${cmDh(o.saida)} UTC · ${cmR(o)}</title></circle>`;
+  (o.aumentos || []).forEach(([t, px]) => { let iA = C.findIndex(c => c[0] + sec > t); if (iA < 0) iA = n - 1; const x = X(iA), y = Y(px), r = mini ? 3.2 : 6.5;
+    g += `<g><title>${tx("aumento de mão")} · ${px} · ${cmDh(t)} UTC</title><circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${r}" fill="var(--aum)" stroke="var(--card)" stroke-width="${mini ? 0.8 : 1.5}"/><path d="M${(x - r * .55).toFixed(1)},${y.toFixed(1)} h${(r * 1.1).toFixed(1)} M${x.toFixed(1)},${(y - r * .55).toFixed(1)} v${(r * 1.1).toFixed(1)}" stroke="var(--card)" stroke-width="${mini ? 1 : 1.8}"/></g>`; });
+  return `<svg viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="${o.moeda} ${o.rob}">${g}</svg>`;
+}
+function cmOps(y, m) {   // operações do mês (saída dentro do mês e do período) dos robôs ligados
+  const a = Math.max(cDe, Date.UTC(y, m, 1) / 1000), b = Math.min(cAte, Date.UTC(y, m + 1, 1) / 1000 - 1), out = [];
+  mods().filter(r => !OFF.c.has(r.k)).forEach(r => (r.d.T || []).filter(t => t.saida >= a && t.saida <= b).forEach(t => out.push(r.cat
+    ? {rob: r.nome, cor: r.cor, cat: true, moeda: t.ativo, conta: "4h", lado: t.lado === "long" ? 1 : -1, entrada: t.entrada, saida: t.saida, preco_entrada: t.precoE, preco_saida: t.precoS, pct: t.rPct, win: t.rUsd > 0, cs: CATFISH_CANDLES[t.op] || [], aumentos: []}
+    : {rob: r.nome, cor: r.cor, cat: false, pasta: r.d.pasta_meses || "meses", moeda: t.moeda, conta: t.conta, lado: t.lado, entrada: t.entrada, saida: t.saida, preco_entrada: t.preco_entrada, preco_saida: t.preco_saida, stop: t.stop, R: t.R, pct: t.pct, win: t.R > 0, aumentos: t.aumentos || []})));
+  return out.sort((p, q) => p.saida - q.saida);
+}
+async function abreMesC(y, m, quieto) {
+  CM = {y, m, ops: [], sel: null}; const k = `${y}-${String(m + 1).padStart(2, "0")}`, ops = cmOps(y, m), pc = MESX[`${y}-${m}`] ?? 0;
+  document.querySelectorAll("#cMes td.mc").forEach(td => td.classList.toggle("sel", +td.dataset.y === y && +td.dataset.m === m));
+  $("cResTit").innerHTML = `${MES[m]}/${y} · <span class="${pc >= 0 ? "pos" : "neg"}">${fmtPct(pc, 1)}</span> · ${ops.length} ${tx("operações")}`;
+  $("cResMes").hidden = false; if (!quieto) $("cResMes").scrollIntoView({behavior: "smooth", block: "start"});
+  $("cResB").innerHTML = `<div class="empty">${tx("Carregando…")}</div>`; $("cResA").hidden = true;
+  await Promise.all([...new Set(ops.filter(o => !o.cat).map(o => o.pasta))].map(async pa => { const kk = pa + "/" + k;
+    if (!CMJ[kk]) { try { CMJ[kk] = (await (await fetch(`${pa}/${k}.json`, {cache: "no-store"})).json()).candles || {}; } catch (e) { CMJ[kk] = {}; } } }));
+  if (!CM || CM.y !== y || CM.m !== m) return;   // trocou de mês durante o carregamento
+  ops.forEach(o => { if (!o.cat) o.cs = (CMJ[o.pasta + "/" + k] || {})[`${o.moeda}|${o.conta}`] || []; });
+  CM.ops = ops; renderMC();
+}
+function renderMC() {
+  const ops = CM.ops, o = CM.sel != null ? ops[CM.sel] : null;
+  $("cResB").innerHTML = ops.length ? ops.map((p, i) => `<div class="rm-mini ${p.win ? "w" : "l"}" data-i="${i}" role="button" tabindex="0"><div class="t"><span><i style="color:${p.cor};font-style:normal">■</i> <b>${p.moeda}</b> <span class="mut">${p.rob}</span>${(p.aumentos || []).length ? ` <span class="aum">+${p.aumentos.length}</span>` : ""}</span><span class="num ${p.win ? "pos" : "neg"}">${cmR(p)}</span></div>${cmCandle(p, 170, 80, true)}</div>`).join("") : `<div class="empty">—</div>`;
+  $("cResA").hidden = !o;
+  if (o) $("cResA").innerHTML = `<div class="rm-hdr"><span class="big"><i style="color:${o.cor};font-style:normal">■</i> ${o.moeda} <span class="mut" style="font-weight:400">${o.rob}${o.cat ? "" : " · " + o.conta} · ${cmLado(o)}</span></span><span class="num mut">${cmDh(o.entrada)} → ${cmDh(o.saida)} UTC</span><span class="num ${o.win ? "pos" : "neg"}" style="font-weight:600">${cmR(o)}${o.cat ? "" : " · " + fmtPct(o.pct, 2)}</span></div>` + cmCandle(o, 820, 340, false);
+}
+$("cMes").addEventListener("click", e => { const td = e.target.closest("td.mc"); if (!td) return; const y = +td.dataset.y, m = +td.dataset.m;
+  if (CM && CM.y === y && CM.m === m && !$("cResMes").hidden) { CM = null; $("cResMes").hidden = true; td.classList.remove("sel"); } else abreMesC(y, m); });
+$("cResX").addEventListener("click", () => { CM = null; $("cResMes").hidden = true; document.querySelectorAll("#cMes td.mc.sel").forEach(td => td.classList.remove("sel")); });
+$("cResB").addEventListener("click", e => { const c = e.target.closest(".rm-mini"); if (!c || !CM) return; CM.sel = +c.dataset.i; renderMC(); $("cResA").scrollIntoView({behavior: "smooth", block: "center"}); });
+$("cResB").addEventListener("mousemove", e => {
+  const card = e.target.closest(".rm-mini"), tipEl = $("cResTip"), p = card && CM ? CM.ops[+card.dataset.i] : null;
+  if (!p) { tipEl.style.display = "none"; return; }
+  tipEl.innerHTML = `<b>${p.moeda}</b> <span class="mut">${p.rob}${p.cat ? "" : " · " + p.conta}</span><br>${cmLado(p)} ${p.preco_entrada} · ${cmDh(p.entrada)} UTC<br>${tx("saída")} ${p.preco_saida} · ${cmDh(p.saida)} UTC<br><span class="${p.win ? "pos" : "neg"}">${cmR(p)}${p.cat ? "" : " · " + fmtPct(p.pct, 2)}</span>`;
+  const W = 270, vw = window.innerWidth, vh = window.innerHeight; let x = e.clientX + 14, y = e.clientY + 14;
+  if (x + W > vw) x = e.clientX - W - 14; if (y + 100 > vh) y = e.clientY - 100;
+  tipEl.style.left = x + "px"; tipEl.style.top = y + "px"; tipEl.style.display = "block"; });
+$("cResB").addEventListener("mouseleave", () => { $("cResTip").style.display = "none"; });
 function mesesC(M3, S, caps) {   // mês a mês do mix selecionado: soma dos robôs ligados, cada um com o seu valor (Felipe 01/12/2026)
   const vis = M3.map((m, k) => k).filter(k => !OFF.c.has(M3[k][3])); if (!vis.length) { $("cMes").innerHTML = ""; return; }
   const soma = t => vis.reduce((a, k) => a + at(S[k].C, t), 0), inv = vis.reduce((a, k) => a + caps[k], 0);
@@ -468,7 +540,9 @@ function mesesC(M3, S, caps) {   // mês a mês do mix selecionado: soma dos rob
     h += `<tr><td>${y}</td>`;
     for (let m = 0; m < 12; m++) {
       const a = Math.max(cDe, Date.UTC(y, m, 1) / 1000), b = Math.min(cAte, Date.UTC(y, m + 1, 1) / 1000 - 1);
-      h += b < a || Date.UTC(y, m + 1, 1) / 1000 <= cDe || Date.UTC(y, m, 1) / 1000 > cAte ? "<td></td>" : `<td>${cel(a <= cDe ? inv : soma(a - 1), soma(b))}</td>`;
+      if (b < a || Date.UTC(y, m + 1, 1) / 1000 <= cDe || Date.UTC(y, m, 1) / 1000 > cAte) { h += "<td></td>"; continue; }
+      const v0 = a <= cDe ? inv : soma(a - 1), v1 = soma(b); MESX[`${y}-${m}`] = v0 ? (v1 / v0 - 1) * 100 : 0;
+      h += `<td class="mc${CM && CM.y === y && CM.m === m ? " sel" : ""}" data-y="${y}" data-m="${m}">${cel(v0, v1)}</td>`;
     }
     h += `<td class="tot">${cel(ini <= cDe ? inv : soma(ini - 1), soma(fim))}</td></tr>`;
   }
@@ -895,8 +969,8 @@ TR.es[NOTA_PAR] = "Simulación del robot agresivo: las mismas operaciones de Pir
 MES = MESES[LANG];
 Object.assign(TR.en, {"* Em desenvolvimento.": "* In development.", "*Taxas e corretagem não aplicadas.": "*Fees and brokerage not applied.", "estimativa": "estimate", "· resultado em % de cada mês · clique num mês para analisá-lo": "· result in % of each month · click a month to analyze it", "aumento de mão": "position add", "Histórico Black River": "Black River Track Record", "claro": "light", "escuro": "dark", "Patrimônio simulado ao longo do tempo": "Simulated equity over time", "início do período": "period start", "fim do período": "period end", "Robô e BTC no período": "Bot and BTC in the period", "Barracuda e Arowana no período": "Barracuda and Arowana in the period", "6 Robôs": "6 Bots", "Robôs x BTC": "Bots x BTC", "* ano incompleto.": "* incomplete year.", "Mesmo aporte nos seis robôs, só operações fechadas. Clique no nome de um robô para mostrar ou esconder a linha dele.": "Same deposit in all six bots, closed trades only. Click a bot's name to show or hide its line.", "· faixas = ciclos do halving do BTC": "· bands = BTC halving cycles", "Resultados": "Results", "Carregando…": "Loading…", "operações": "trades", "Sem candles para este mês.": "No candles for this month.", "saída": "exit", "fechar": "close", "sem stop": "no stop"});
 Object.assign(TR.es, {"* Em desenvolvimento.": "* En desarrollo.", "*Taxas e corretagem não aplicadas.": "*Tasas y corretaje no aplicados.", "estimativa": "estimación", "· resultado em % de cada mês · clique num mês para analisá-lo": "· resultado en % de cada mes · haga clic en un mes para analizarlo", "aumento de posición": "aumento de posición", "aumento de mão": "aumento de posición", "Histórico Black River": "Historial Black River", "claro": "claro", "escuro": "oscuro", "Patrimônio simulado ao longo do tempo": "Patrimonio simulado a lo largo del tiempo", "início do período": "inicio del período", "fim do período": "fin del período", "Robô e BTC no período": "Robot y BTC en el período", "Barracuda e Arowana no período": "Barracuda y Arowana en el período", "6 Robôs": "6 Robots", "Robôs x BTC": "Robots x BTC", "* ano incompleto.": "* año incompleto.", "Mesmo aporte nos seis robôs, só operações fechadas. Clique no nome de um robô para mostrar ou esconder a linha dele.": "Mismo aporte en los seis robots, solo operaciones cerradas. Haga clic en el nombre de un robot para mostrar u ocultar su línea.", "· faixas = ciclos do halving do BTC": "· franjas = ciclos del halving de BTC", "Resultados": "Resultados", "Carregando…": "Cargando…", "operações": "operaciones", "Sem candles para este mês.": "Sin velas para este mes.", "saída": "salida", "fechar": "cerrar", "sem stop": "sin stop"});
-Object.assign(TR.en, {"Aporte US$ em todos": "Deposit US$ in all", "{0} robô selecionado · investido {1} → {2} ({3})": "{0} bot selected · invested {1} → {2} ({3})", "{0} robôs selecionados · investido {1} → {2} ({3})": "{0} bots selected · invested {1} → {2} ({3})", "Mês a mês do mix": "Month by month of the mix", "· só os robôs selecionados, cada um com o valor escolhido · % do patrimônio do mix no início do mês (em destaque) e resultado em US$ (embaixo)": "· selected bots only, each with the amount chosen · % of the mix equity at the start of the month (highlighted) and result in US$ (below)", "Mês incompleto (início ou fim do período) conta só os dias dentro do período.": "An incomplete month (start or end of the period) counts only the days inside the period.", "Cada robô com o valor escolhido acima, só operações fechadas. Clique no nome de um robô para mostrar ou esconder a linha dele.": "Each bot with the amount chosen above, closed trades only. Click a bot's name to show or hide its line."});
-Object.assign(TR.es, {"Aporte US$ em todos": "Aporte US$ en todos", "{0} robô selecionado · investido {1} → {2} ({3})": "{0} robot seleccionado · invertido {1} → {2} ({3})", "{0} robôs selecionados · investido {1} → {2} ({3})": "{0} robots seleccionados · invertido {1} → {2} ({3})", "Mês a mês do mix": "Mes a mes del mix", "· só os robôs selecionados, cada um com o valor escolhido · % do patrimônio do mix no início do mês (em destaque) e resultado em US$ (embaixo)": "· solo los robots seleccionados, cada uno con el monto elegido · % del patrimonio del mix al inicio del mes (destacado) y resultado en US$ (abajo)", "Mês incompleto (início ou fim do período) conta só os dias dentro do período.": "Un mes incompleto (inicio o fin del período) cuenta solo los días dentro del período.", "Cada robô com o valor escolhido acima, só operações fechadas. Clique no nome de um robô para mostrar ou esconder a linha dele.": "Cada robot con el monto elegido arriba, solo operaciones cerradas. Haga clic en el nombre de un robot para mostrar u ocultar su línea."});
+Object.assign(TR.en, {"Aporte US$ em todos": "Deposit US$ in all", "{0} robô selecionado · investido {1} → {2} ({3})": "{0} bot selected · invested {1} → {2} ({3})", "{0} robôs selecionados · investido {1} → {2} ({3})": "{0} bots selected · invested {1} → {2} ({3})", "Mês a mês do mix": "Month by month of the mix", "· só os robôs selecionados, cada um com o valor escolhido · % do patrimônio do mix no início do mês (em destaque) e resultado em US$ (embaixo)": "· selected bots only, each with the amount chosen · % of the mix equity at the start of the month (highlighted) and result in US$ (below)", "Mês incompleto (início ou fim do período) conta só os dias dentro do período. Clique num mês para ver as operações dos robôs ligados.": "An incomplete month (start or end of the period) counts only the days inside the period. Click a month to see the trades of the selected bots.", "Cada robô com o valor escolhido acima, só operações fechadas. Clique no nome de um robô para mostrar ou esconder a linha dele.": "Each bot with the amount chosen above, closed trades only. Click a bot's name to show or hide its line."});
+Object.assign(TR.es, {"Aporte US$ em todos": "Aporte US$ en todos", "{0} robô selecionado · investido {1} → {2} ({3})": "{0} robot seleccionado · invertido {1} → {2} ({3})", "{0} robôs selecionados · investido {1} → {2} ({3})": "{0} robots seleccionados · invertido {1} → {2} ({3})", "Mês a mês do mix": "Mes a mes del mix", "· só os robôs selecionados, cada um com o valor escolhido · % do patrimônio do mix no início do mês (em destaque) e resultado em US$ (embaixo)": "· solo los robots seleccionados, cada uno con el monto elegido · % del patrimonio del mix al inicio del mes (destacado) y resultado en US$ (abajo)", "Mês incompleto (início ou fim do período) conta só os dias dentro do período. Clique num mês para ver as operações dos robôs ligados.": "Un mes incompleto (inicio o fin del período) cuenta solo los días dentro del período. Haga clic en un mes para ver las operaciones de los robots seleccionados.", "Cada robô com o valor escolhido acima, só operações fechadas. Clique no nome de um robô para mostrar ou esconder a linha dele.": "Cada robot con el monto elegido arriba, solo operaciones cerradas. Haga clic en el nombre de un robot para mostrar u ocultar su línea."});
 const tx = s => LANG === "pt" ? s : (TR[LANG][s] ?? s);
 const TX = (strs, ...vals) => tx(strs.reduce((acc, p, i) => acc + (i ? `{${i - 1}}` : "") + p, "")).replace(/\{(\d+)\}/g, (_, k) => vals[+k]);
 const MODS = [];
@@ -1101,7 +1175,7 @@ async function main() {
   await leva("can", "tab-pirpar", "dash_candiru.json", J => J);
   try { const C_ = await (await fetch("dash_catfish.json", {cache: "no-store"})).json();
     let E_ = null; try { E_ = await (await fetch("catfish_estimado.json", {cache: "no-store"})).json(); } catch (e2) {}
-    montarCatfishCurva(C_, E_); MODS.push(CatfishHistorico($("tab-catfish"), C_)); MODS[MODS.length - 1].init();
+    montarCatfishCurva(C_, E_); CATFISH_CANDLES = C_.candles || {}; MODS.push(CatfishHistorico($("tab-catfish"), C_)); MODS[MODS.length - 1].init();
     MOD.find(m => m.k === "cat").d = {curva: CATFISH_CURVA, T: CATFISH_TRADES, inicio: 0}; }   // inicio 0: não encurta o período comum das comparações
   catch (e) { $("tab-catfish").innerHTML = '<div class="empty">Não consegui carregar o histórico do Cat Fish.</div>'; }
   traduzDOM();
