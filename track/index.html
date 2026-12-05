@@ -75,7 +75,7 @@ input[type=checkbox]{accent-color:var(--acc);width:15px;height:15px}
 /* 18/11/2026 (Felipe): Pirarucu, Piranha e Candiru em amarelo, com asterisco = em desenvolvimento */
 :root{--dev:#a07f00}@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--dev:#e3c21f}}:root[data-theme="dark"]{--dev:#e3c21f}
 .tabs button[data-tab="pir"],.tabs button[data-tab="pra"],.tabs button[data-tab="pirpar"],.tabs button.on[data-tab="pir"],.tabs button.on[data-tab="pra"],.tabs button.on[data-tab="pirpar"]{color:var(--dev)}
-.devnota{font-size:12.5px;color:var(--dev);margin:6px 0 0}.rodape-taxas{font-size:12.5px;color:var(--mut);margin:28px 0 0;padding-top:12px;border-top:1px solid var(--line)}
+.ast{color:#f5c542;font-size:.75em;vertical-align:super;line-height:0;margin-left:1px}.devnota{font-size:12.5px;color:var(--dev);margin:6px 0 0}.rodape-taxas{font-size:12.5px;color:var(--mut);margin:28px 0 0;padding-top:12px;border-top:1px solid var(--line)}
 .tile.b{border-top:3px solid var(--btc)}.tile.r{border-top:3px solid var(--acc)}.tile.aro{border-top:3px solid var(--pos)}.tile.cat{border-top:3px solid var(--cat)}
 #cMes{min-width:860px}#cMes th,#cMes td{padding:7px 3px!important}#cMes td b{font-size:14px}#cCaps label.f i{font-style:normal;margin-right:4px}#cCaps .capb{all:unset;cursor:pointer;color:inherit;font:inherit}#cCaps .capb:hover{text-decoration:underline}#cCaps input{width:92px}
 #cMes td.mc{cursor:pointer}#cMes td.mc:hover{outline:1px solid var(--acc);outline-offset:-1px}#cMes td.mc.sel{outline:2px solid var(--acc);outline-offset:-2px}
@@ -292,8 +292,9 @@ const fmtUSD = v => (v < 0 ? "−" : "") + "US$ " + Math.round(Math.abs(v)).toLo
 const fmtPct = (v, d = 1) => (v > 0 ? "+" : "") + v.toLocaleString(LOC(), {minimumFractionDigits: d, maximumFractionDigits: d}) + "%";
 const dia = t => new Date(t * 1000).toLocaleDateString(LOC(), {day: "2-digit", month: "2-digit", year: "numeric", timeZone: "UTC"});
 const iso = t => new Date(t * 1000).toISOString().slice(0, 10);
+const AST = '<span class="ast">*</span>';   // asterisco do mês em andamento: menor e amarelo (Felipe, 05/12/2026)
 const parcial = (y, m, fim) => Date.UTC(y, m + 1, 1) / 1000 - DIA > fim;   // mês em andamento: o último dia do mês vem depois do último dado (Felipe, 05/12/2026)
-const notaParcial = (n, fim) => `<tr><td colspan="${n}" class="mut" style="text-align:left;padding:6px 10px;font-size:12px;border:0">${tx("* mês em andamento: resultado apurado até")} ${dia(fim)}</td></tr>`;
+const notaParcial = (n, fim) => `<tr><td colspan="${n}" class="mut" style="text-align:left;padding:6px 10px;font-size:12px;border:0">${AST}${tx("* mês em andamento: resultado apurado até").slice(1)} ${dia(fim)}</td></tr>`;
 const deIso = s => Math.floor(Date.UTC(+s.slice(0, 4), +s.slice(5, 7) - 1, +s.slice(8, 10)) / 1000);
 // ---- Aba Robô × BTC: o mesmo aporte nas duas curvas, no mesmo período (independente dos aportes do simulador)
 let BTC = [], bDe = 0, bAte = 0, bScale = "log", bCiclosOn = true;
@@ -503,7 +504,7 @@ function cmOps(y, m) {   // operações do mês (saída dentro do mês e do per�
 async function abreMesC(y, m, quieto) {
   CM = {y, m, ops: [], sel: null}; const k = `${y}-${String(m + 1).padStart(2, "0")}`, ops = cmOps(y, m), pc = MESX[`${y}-${m}`] ?? 0;
   document.querySelectorAll("#cMes td.mc").forEach(td => td.classList.toggle("sel", +td.dataset.y === y && +td.dataset.m === m));
-  $("cResTit").innerHTML = `${MES[m]}/${y}${parcial(y, m, cFim) ? "*" : ""} · <span class="${pc >= 0 ? "pos" : "neg"}">${fmtPct(pc, 1)}</span> · ${ops.length} ${tx("operações")}`;
+  $("cResTit").innerHTML = `${MES[m]}/${y}${parcial(y, m, cFim) ? AST : ""} · <span class="${pc >= 0 ? "pos" : "neg"}">${fmtPct(pc, 1)}</span> · ${ops.length} ${tx("operações")}`;
   $("cResMes").hidden = false; if (!quieto) $("cResMes").scrollIntoView({behavior: "smooth", block: "start"});
   $("cResB").innerHTML = `<div class="empty">${tx("Carregando…")}</div>`; $("cResA").hidden = true;
   await Promise.all([...new Set(ops.filter(o => !o.cat).map(o => o.pasta))].map(async pa => { const kk = pa + "/" + k;
@@ -535,7 +536,7 @@ function mesesC(M3, S, caps) {   // mês a mês do mix selecionado: soma dos rob
   const soma = t => vis.reduce((a, k) => a + at(S[k].C, t), 0), inv = vis.reduce((a, k) => a + caps[k], 0);
   const ab = v => { const a = Math.abs(v); return a >= 1e6 ? (a / 1e6).toLocaleString(LOC(), {maximumFractionDigits: a >= 1e7 ? 0 : 1}) + tx(" mi") : a >= 1e4 ? Math.round(a / 1e3).toLocaleString(LOC()) + tx(" mil") : Math.round(a).toLocaleString(LOC()); };
   const cel = (v0, v1, st) => { const d = v1 - v0, p = v0 ? d / v0 * 100 : 0, c = Math.round(d) > 0 ? "pos" : Math.round(d) < 0 ? "neg" : "mut";
-    return `<b class="${c}">${fmtPct(p, 1)}${st ? "*" : ""}</b><small>${d > 0 ? "+" : d < 0 ? "−" : ""}US$ ${ab(d)}</small>`; };
+    return `<b class="${c}">${fmtPct(p, 1)}${st ? AST : ""}</b><small>${d > 0 ? "+" : d < 0 ? "−" : ""}US$ ${ab(d)}</small>`; };
   const y0 = new Date(cDe * 1000).getUTCFullYear(), y1 = new Date(cAte * 1000).getUTCFullYear();
   let h = `<tr><th>${tx("Ano")}</th>${MES.map(m => `<th>${m}</th>`).join("")}<th class="tot">${tx("Ano")}</th></tr>`, par = false;
   for (let y = y0; y <= y1; y++) {
@@ -634,9 +635,9 @@ function meses() {
   let par = false;
   anos.forEach(y => { let ac = 1, cells = "", ps = false;
     for (let m = 0; m < 12; m++) { const r = retMes(y, m); if (r === null) { cells += `<td><span class="c mut">·</span></td>`; continue; } ac *= 1 + r;
-      const st = parcial(y, m, D.fim) ? "*" : ""; if (st) ps = par = true;
+      const st = parcial(y, m, D.fim) ? AST : ""; if (st) ps = par = true;
       cells += `<td class="m" data-y="${y}" data-m="${m}" style="${cor(r)}" title="${MES[m]}/${y}: ${fmtPct(r * 100)}${st ? " *" : ""}"><span class="c">${fmtPct(r * 100, 0)}${st}</span></td>`; }
-    h += `<tr><td class="y">${y}</td>${cells}<td class="tot" style="${cor(ac - 1)}"><span class="c">${fmtPct((ac - 1) * 100, 0)}${ps ? "*" : ""}</span></td></tr>`; });
+    h += `<tr><td class="y">${y}</td>${cells}<td class="tot" style="${cor(ac - 1)}"><span class="c">${fmtPct((ac - 1) * 100, 0)}${ps ? AST : ""}</span></td></tr>`; });
   if (par) h += notaParcial(14, D.fim);
   $("meses").innerHTML = h;
 }
@@ -823,7 +824,7 @@ const dh = t => new Date(t * 1000).toLocaleString(LOC(), {day: "2-digit", month:
 async function abrirMes(y, m) {
   const k = `${y}-${String(m + 1).padStart(2, "0")}`, a = Date.UTC(y, m, 1) / 1000, b = Date.UTC(y, m + 1, 1) / 1000 - 1;
   const ops = D.T.filter(t => t.saida >= a && t.saida <= b).sort((x, z) => x.saida - z.saida), r = retMes(y, m);
-  $("resTit").innerHTML = `${MES[m]}/${y}${parcial(y, m, D.fim) ? "*" : ""} · <span class="${r >= 0 ? "pos" : "neg"}">${fmtPct(r * 100)}</span> · ${ops.length} ${tx("operações")}`;
+  $("resTit").innerHTML = `${MES[m]}/${y}${parcial(y, m, D.fim) ? AST : ""} · <span class="${r >= 0 ? "pos" : "neg"}">${fmtPct(r * 100)}</span> · ${ops.length} ${tx("operações")}`;
   $("resMes").hidden = false; $("resMes").scrollIntoView({behavior: "smooth", block: "start"});
   ["resC", "resA", "resB"].forEach(id => { $(id).innerHTML = `<div class="empty">${tx("Carregando…")}</div>`; }); $("resHdr").innerHTML = "";
   if (!MESJ[k]) { try { MESJ[k] = await (await fetch(`${PASTA}/${k}.json`, {cache: "no-store"})).json(); } catch (e) { MESJ[k] = {candles: {}}; } }
@@ -1114,11 +1115,11 @@ function CatfishHistorico(root, dados) {
       for (let m = 1; m <= 12; m++) {
         const key = y + "-" + String(m).padStart(2, "0"), r = byMes[key];
         if (!r) { cells += `<td><span class="c mut">·</span></td>`; continue; }
-        tem = true; pctAno *= 1 + r.pct / 100; const st = parcial(y, m - 1, fimDados) ? "*" : ""; if (st) ps = parC = true;
+        tem = true; pctAno *= 1 + r.pct / 100; const st = parcial(y, m - 1, fimDados) ? AST : ""; if (st) ps = parC = true;
         cells += r.est ? `<td style="${cor(r.pct)}" title="${MES[m - 1]}/${y}: ${fmtPct(r.pct, 1)}"><span class="c">${fmtPct(r.pct, 0)}${st}</span></td>`
                        : `<td class="m" data-mes="${key}" style="${cor(r.pct)}" title="${MES[m - 1]}/${y}: ${fmtPct(r.pct, 1)}${st ? " *" : ""}"><span class="c">${fmtPct(r.pct, 0)}${st}</span></td>`;
       }
-      h += `<tr><td class="y">${y}</td>${cells}<td class="tot" style="${tem ? cor((pctAno - 1) * 100) : ""}"><span class="c">${tem ? fmtPct((pctAno - 1) * 100, 0) + (ps ? "*" : "") : "·"}</span></td></tr>`;
+      h += `<tr><td class="y">${y}</td>${cells}<td class="tot" style="${tem ? cor((pctAno - 1) * 100) : ""}"><span class="c">${tem ? fmtPct((pctAno - 1) * 100, 0) + (ps ? AST : "") : "·"}</span></td></tr>`;
     });
     if (parC) h += notaParcial(14, fimDados);
     $("meses").innerHTML = h;
@@ -1130,7 +1131,7 @@ function CatfishHistorico(root, dados) {
     const r = computar(true).rows.find(x => x.mes === ABERTO);
     if (!r) { sec.hidden = true; return; }
     sec.hidden = false;
-    $("catResTit").textContent = `${MES[+ABERTO.slice(5, 7) - 1]}/${ABERTO.slice(0, 4)}${CATFISH_FIM && parcial(+ABERTO.slice(0, 4), +ABERTO.slice(5, 7) - 1, CATFISH_FIM) ? "*" : ""} · ${fmtPct(r.pct, 1)} · ${r.n} ${tx("operações")}`;
+    $("catResTit").innerHTML = `${MES[+ABERTO.slice(5, 7) - 1]}/${ABERTO.slice(0, 4)}${CATFISH_FIM && parcial(+ABERTO.slice(0, 4), +ABERTO.slice(5, 7) - 1, CATFISH_FIM) ? AST : ""} · ${fmtPct(r.pct, 1)} · ${r.n} ${tx("operações")}`;
     $("catResB").innerHTML = r.detail.map(t => `
       <div class="rm-mini ${t.rUsd > 0 ? "w" : "l"}" data-op="${t.op}">
         <div class="t"><span><b>${t.ativo}</b></span><span class="num ${t.rPct >= 0 ? "pos" : "neg"}">${res(t)}</span></div>
