@@ -103,8 +103,8 @@ input[type=checkbox]{accent-color:var(--acc);width:15px;height:15px}
 /* 08/12/2026 (Felipe): foto do peixe embaixo do nome (modelo 1) com moldura na cor do perfil: Barracuda base = azul, Arowana conservador = branco, Pirarucu agressivo = vermelho, Cat Fish super conservador = verde */
 :root{--peixe-aro:#ffffff}
 .tabs.peixes button{display:inline-flex;flex-direction:column;align-items:center;gap:8px}.tabs.peixes button,.tabs.peixes button.on{border-bottom-color:transparent}
-.tph{width:174px;height:58px;border-radius:6px;background-size:cover;background-position:center;border:2px solid var(--c);box-shadow:0 0 0 1px var(--line);opacity:1;transition:opacity .15s}
-.tabs.peixes button.on .tph,.tabs.peixes button:hover .tph{opacity:1}
+.tph{width:174px;height:58px;border-radius:6px;background-size:cover;background-position:center;border:1px solid color-mix(in srgb,var(--c) 45%,transparent);box-sizing:border-box;opacity:1;transition:border-color .15s,box-shadow .15s}
+.tabs.peixes button.on .tph,.tabs.peixes button:hover .tph{border-color:var(--c);box-shadow:0 0 0 1px var(--c),0 0 12px color-mix(in srgb,var(--c) 55%,transparent)}
 @media (max-width:600px){.tabs.peixes{gap:2px;justify-content:space-between}.tabs.peixes button{font-size:14px;padding:8px 4px 10px;gap:6px}.tph{width:84px;height:28px;border-radius:5px}}
 .tabs.peixes button[data-tab="sim"] .tph{--c:var(--acc)}.tabs.peixes button[data-tab="aro"] .tph{--c:var(--peixe-aro)}.tabs.peixes button[data-tab="pir"] .tph{--c:var(--neg)}.tabs.peixes button[data-tab="catfish"] .tph{--c:var(--pos)}
 </style>
