@@ -107,6 +107,8 @@ input[type=checkbox]{accent-color:var(--acc);width:15px;height:15px}
 .tabs.peixes button.on .tph,.tabs.peixes button:hover .tph{border-color:var(--c);box-shadow:0 0 0 1px var(--c),0 0 12px color-mix(in srgb,var(--c) 55%,transparent)}
 @media (max-width:600px){.tabs.peixes{gap:2px;justify-content:space-between}.tabs.peixes button{font-size:14px;padding:8px 4px 10px;gap:6px}.tph{width:84px;height:28px;border-radius:5px}}
 .tabs.peixes button[data-tab="sim"] .tph{--c:var(--acc)}.tabs.peixes button[data-tab="aro"] .tph{--c:var(--peixe-aro)}.tabs.peixes button[data-tab="pir"] .tph{--c:var(--neg)}.tabs.peixes button[data-tab="catfish"] .tph{--c:var(--pos)}
+/* 11/12/2026 (Felipe): ?modo=portal = só as 4 abas de robô, sem cabeçalho nem All bots/Robôs x BTC; é o que o Simulador do Portal do Cliente mostra num quadro */
+html.portal header,html.portal .tabs.sub{display:none!important}html.portal main{padding-block:0 12px}
 </style>
 
 <main>
@@ -995,6 +997,8 @@ const MODS = [];
 function temaAtual() { return document.documentElement.dataset.theme || (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light"); }
 function marcaTema() { [...$("tema").children].forEach(b => b.classList.toggle("on", b.dataset.t === temaAtual())); }
 try { const t = localStorage.getItem("tema"); document.documentElement.dataset.theme = (t === "dark" || t === "light") ? t : "dark"; } catch (e) { document.documentElement.dataset.theme = "dark"; }
+const PORTAL = new URLSearchParams(location.search).get("modo") === "portal";
+if (PORTAL) { document.documentElement.classList.add("portal"); const tp = new URLSearchParams(location.search).get("tema"); if (tp) document.documentElement.dataset.theme = tp === "claro" ? "light" : "dark"; }
 marcaTema(); try { matchMedia("(prefers-color-scheme: dark)").addEventListener("change", marcaTema); } catch (e) {}
 $("tema").addEventListener("click", e => { const b = e.target.closest("button"); if (!b) return; document.documentElement.dataset.theme = b.dataset.t; try { localStorage.setItem("tema", b.dataset.t); } catch (e2) {} marcaTema(); });
 function traduzDOM() {
@@ -1055,6 +1059,13 @@ async function main() {
   if (mods().length > 1) bootC(); else $("cChart").innerHTML = '<div class="empty">Não consegui carregar os dados da comparação.</div>';
   if (BTC.length) bootB();
   try { const ab = new URLSearchParams(location.search).get("aba"); if (ab) document.querySelector(`.tabs button[data-tab="${ab}"]`).click(); } catch (e) {}   // ?aba=pra abre direto numa aba
+}
+if (PORTAL) {   // o Portal manda tema, idioma e aba por postMessage e recebe a altura para o quadro crescer sem barra de rolagem
+  addEventListener("message", e => { const m = e.data || {}; if (e.source !== parent) return;
+    if (m.tema) document.querySelector(`#tema button[data-t="${m.tema === "claro" ? "light" : "dark"}"]`)?.click();
+    if (m.lang) document.querySelector(`#lang button[data-l="${m.lang}"]`)?.click();
+    if (m.aba) document.querySelector(`.tabs button[data-tab="${m.aba}"]`)?.click(); });
+  new ResizeObserver(() => parent.postMessage({trackH: Math.ceil(document.body.getBoundingClientRect().bottom + scrollY)}, "*")).observe(document.body);
 }
 main();
 </script>
