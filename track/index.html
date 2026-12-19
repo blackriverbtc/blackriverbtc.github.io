@@ -1020,7 +1020,6 @@ const notaAba = t => `<section class="card" style="margin-top:14px"><div class="
 const NOTA_CAT = "Cat Fish: até 04/08/2026 a curva é uma estimativa por modelo de mercado (sem operações reais). A partir de 05/08/2026 são as operações reais do robô, cada uma pelo seu resultado sobre o patrimônio da conta na hora (Binance Spot até 30/10/2026, Hyperliquid depois). Retorno por operação em R quando há stop registrado; senão em %.";
 TR.en[NOTA_CAT] = "Cat Fish: until 04/08/2026 the curve is an estimate from a market model (no real trades). From 05/08/2026 it is the bot's real trades, each by its result over the account equity at the time (Binance Spot until 30/10/2026, Hyperliquid afterwards). Per-trade return in R when a stop was recorded, otherwise in %.";
 TR.es[NOTA_CAT] = "Cat Fish: hasta el 04/08/2026 la curva es una estimación por modelo de mercado (sin operaciones reales). Desde el 05/08/2026 son las operaciones reales del robot, cada una por su resultado sobre el patrimonio de la cuenta en ese momento (Binance Spot hasta el 30/10/2026, Hyperliquid después). Retorno por operación en R cuando hay stop registrado; si no, en %.";
-document.getElementById("tab-catfish").insertAdjacentHTML("beforeend", notaAba(NOTA_CAT));
 traduzDOM();
 document.querySelector(".tabswrap").addEventListener("click", e => { const b = e.target.closest("button"); if (!b) return;
   document.querySelectorAll(".tabs button").forEach(x => { const on = x === b; x.classList.toggle("on", on); x.setAttribute("aria-selected", on); });
