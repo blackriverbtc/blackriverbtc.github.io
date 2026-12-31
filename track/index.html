@@ -96,6 +96,7 @@ input[type=checkbox]{accent-color:var(--acc);width:15px;height:15px}
 .rm-hdr{display:flex;flex-wrap:wrap;gap:4px 14px;align-items:baseline;margin-bottom:6px;font-size:13px}.rm-hdr .big{font-size:16px;font-weight:600}
 .rm-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:8px}
 .rm-mini{border:1px solid var(--line);border-radius:8px;padding:6px;background:var(--card);border-top:3px solid var(--line);cursor:pointer}.rm-mini.w{border-top-color:var(--pos)}.rm-mini.l{border-top-color:var(--neg)}
+.rm-mini .dt{font-size:11px;color:var(--mut);margin-bottom:2px}
 .rm-mini .t{display:flex;justify-content:space-between;font-size:12px;margin-bottom:2px}:root{--aum:var(--s-pir)}.aum{color:var(--aum);font-weight:600;font-family:var(--mono)}
 .rm-tip{position:fixed;display:none;pointer-events:none;background:var(--card);border:1px solid var(--line);border-radius:6px;padding:7px 10px;font-size:12.5px;line-height:1.5;max-width:260px;box-shadow:0 2px 8px rgba(0,0,0,.12);z-index:5}
 .rm-c svg text,.rm-a svg text{font:10.5px ui-monospace,SFMono-Regular,Menlo,monospace;fill:var(--mut)}
@@ -296,6 +297,7 @@ html.portal header,html.portal .tabs.sub{display:none!important}html.portal main
 const $ = id => document.getElementById(id);
 const fmtUSD = v => (v < 0 ? "−" : "") + "US$ " + Math.round(Math.abs(v)).toLocaleString(LOC());
 const fmtPct = (v, d = 1) => (v > 0 ? "+" : "") + v.toLocaleString(LOC(), {minimumFractionDigits: d, maximumFractionDigits: d}) + "%";
+const diaMes = t => new Date(t * 1000).toLocaleDateString(LOC(), {day: "2-digit", month: "2-digit", timeZone: "UTC"});
 const dia = t => new Date(t * 1000).toLocaleDateString(LOC(), {day: "2-digit", month: "2-digit", year: "numeric", timeZone: "UTC"});
 const iso = t => new Date(t * 1000).toISOString().slice(0, 10);
 const AST = '<span class="ast">*</span>';   // asterisco do mês em andamento: menor e amarelo (Felipe, 05/12/2026)
@@ -521,7 +523,7 @@ async function abreMesC(y, m, quieto) {
 }
 function renderMC() {
   const ops = CM.ops, o = CM.sel != null ? ops[CM.sel] : null;
-  $("cResB").innerHTML = ops.length ? ops.map((p, i) => `<div class="rm-mini ${p.win ? "w" : "l"}" data-i="${i}" role="button" tabindex="0"><div class="t"><span><i style="color:${p.cor};font-style:normal">■</i> <b>${p.moeda}</b> <span class="mut">${p.rob}</span>${(p.aumentos || []).length ? ` <span class="aum">+${p.aumentos.length}</span>` : ""}</span><span class="num ${p.win ? "pos" : "neg"}">${cmR(p)}</span></div>${cmCandle(p, 170, 80, true)}</div>`).join("") : `<div class="empty">—</div>`;
+  $("cResB").innerHTML = ops.length ? ops.map((p, i) => `<div class="rm-mini ${p.win ? "w" : "l"}" data-i="${i}" role="button" tabindex="0"><div class="t"><span><i style="color:${p.cor};font-style:normal">■</i> <b>${p.moeda}</b> <span class="mut">${p.rob}</span>${(p.aumentos || []).length ? ` <span class="aum">+${p.aumentos.length}</span>` : ""}</span><span class="num ${p.win ? "pos" : "neg"}">${cmR(p)}</span></div><div class="dt num">${diaMes(p.entrada)} → ${diaMes(p.saida)}</div>${cmCandle(p, 170, 80, true)}</div>`).join("") : `<div class="empty">—</div>`;
   $("cResA").hidden = !o;
   if (o) $("cResA").innerHTML = `<div class="rm-hdr"><span class="big"><i style="color:${o.cor};font-style:normal">■</i> ${o.moeda} <span class="mut" style="font-weight:400">${o.rob}${o.cat ? "" : " · " + o.conta} · ${cmLado(o)}</span></span><span class="num mut">${cmDh(o.entrada)} → ${cmDh(o.saida)} UTC</span><span class="num ${o.win ? "pos" : "neg"}" style="font-weight:600">${cmR(o)}${o.cat ? "" : " · " + fmtPct(o.pct, 2)}</span></div>` + cmCandle(o, 820, 340, false);
 }
@@ -881,7 +883,7 @@ function renderRM() {
   if (!o) { $("resHdr").innerHTML = ""; $("resA").innerHTML = ""; $("resB").innerHTML = ""; return; }
   $("resHdr").innerHTML = `<span class="big">${o.moeda} <span class="mut" style="font-weight:400">${o.conta} · ${rmLado(o)}</span></span><span class="num mut">${dh(o.entrada)} → ${dh(o.saida)} UTC</span><span class="num ${o.R > 0 ? "pos" : "neg"}" style="font-weight:600">${rmHdr(o)}</span>${D.cat ? "" : '<span class="mut">Stop</span>'}${(o.aumentos || []).map(([t, px]) => `<span class="num" style="color:var(--aum)">${tx("aumento de mão")} +50% · ${px} · ${dh(t)} UTC</span>`).join("")}<span class="mut num">${rm.i + 1}/${ops.length}</span>`;
   $("resA").innerHTML = candleSVG(o, 820, 340, false);
-  $("resB").innerHTML = ops.map((p, i) => `<div class="rm-mini ${p.R > 0 ? "w" : "l"}" data-i="${i}" role="button" tabindex="0"><div class="t"><span><b>${p.moeda}</b> <span class="mut">${p.conta}</span>${rmAum(p)}</span><span class="num ${p.R > 0 ? "pos" : "neg"}">${rmR(p)}</span></div>${candleSVG(p, 170, 80, true)}</div>`).join("");
+  $("resB").innerHTML = ops.map((p, i) => `<div class="rm-mini ${p.R > 0 ? "w" : "l"}" data-i="${i}" role="button" tabindex="0"><div class="t"><span><b>${p.moeda}</b> <span class="mut">${p.conta}</span>${rmAum(p)}</span><span class="num ${p.R > 0 ? "pos" : "neg"}">${rmR(p)}</span></div><div class="dt num">${diaMes(p.entrada)} → ${diaMes(p.saida)}</div>${candleSVG(p, 170, 80, true)}</div>`).join("");
 }
 function rmSel(i) { rm.i = i; renderRM(); }
 $("resC").addEventListener("click", e => { const r = e.target.closest("rect[data-i]"); if (r) { rmSel(+r.dataset.i); $("resA").scrollIntoView({behavior: "smooth", block: "center"}); } });
